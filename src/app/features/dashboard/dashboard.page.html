@@ -1,0 +1,117 @@
+<div class="hello">
+  <div>
+    <h2>{{ salut() }}, {{ auth.user()?.prenom || auth.nomComplet() }} </h2>
+    <p>Voici la situation de votre entité en temps réel.</p>
+  </div>
+  <div class="ctxt">
+    <span>🏛️ {{ ctx.entite()?.nom || 'Entité' }}</span>
+    <span>📘 Exercice {{ ctx.exerciceComptable()?.code || '—' }}</span>
+    <span>💰 Budget {{ ctx.exerciceBudgetaire()?.code || '—' }}</span>
+  </div>
+</div>
+
+@if (chargement()) { <mat-progress-bar mode="indeterminate" class="sec"></mat-progress-bar> }
+
+@if (!auth.has('DASHBOARD_CONSULTER')) {
+  <div class="card">
+    <h3 class="card-title">Accès rapides</h3>
+    <div class="rapides">
+      <a class="rapide" routerLink="/app/workflow/taches"><mat-icon>task</mat-icon> Mes tâches</a>
+      <a class="rapide" routerLink="/app/notifications"><mat-icon>notifications</mat-icon> Mes notifications</a>
+      <a class="rapide" routerLink="/app/profil"><mat-icon>person</mat-icon> Mon profil</a>
+    </div>
+  </div>
+} @else {
+  <div class="kpis">
+    @if (kpi()['resultat'] !== undefined) {
+      <app-stat-card label="Résultat de l'exercice" [value]="ab(kpi()['resultat'])" [unit]="ctx.deviseBase()" icon="account_balance"
+        [tone]="n(kpi()['resultat']) >= 0 ? 'green' : 'red'" [sub]="'Produits ' + ab(kpi()['produits']) + ' · Charges ' + ab(kpi()['charges'])"
+        [trend]="n(kpi()['resultat']) >= 0 ? 'up' : 'down'" link="/app/comptabilite/etats-financiers"></app-stat-card>
+    }
+    @if (kpi()['tresorerie'] !== undefined) {
+      <app-stat-card label="Trésorerie disponible" [value]="ab(kpi()['tresorerie'])" [unit]="ctx.deviseBase()" icon="account_balance_wallet" tone="blue"
+        [sub]="'Ordres à payer : ' + ab(kpi()['ordresAPayer'])" link="/app/tresorerie/position"></app-stat-card>
+    }
+    @if (budget(); as b) {
+      <app-stat-card label="Taux d'engagement budgétaire" [value]="pct(b.tEngage)" icon="savings" tone="violet" [progress]="b.tEngage"
+        [sub]="'Dotation ' + ab(b.dotation)" link="/app/budget/execution"></app-stat-card>
+    }
+    @if (kpi()['piecesEnAttente'] !== undefined) {
+      <app-stat-card label="Pièces en attente" [value]="kpi()['piecesEnAttente']" icon="pending_actions" tone="orange" sub="Brouillons et pièces à valider" link="/app/comptabilite/saisie"></app-stat-card>
+    }
+    @if (kpi()['effectif'] !== undefined) {
+      <app-stat-card label="Effectif" [value]="kpi()['effectif']" unit="agents" icon="groups" tone="teal" [sub]="kpi()['masseSalariale'] ? 'Masse salariale ' + ab(kpi()['masseSalariale']) : undefined" link="/app/rh/effectifs"></app-stat-card>
+    }
+    @if (kpi()['dettesFournisseurs'] !== undefined) {
+      <app-stat-card label="Dettes fournisseurs" [value]="ab(kpi()['dettesFournisseurs'])" [unit]="ctx.deviseBase()" icon="receipt_long" tone="red" link="/app/r/factures_fournisseurs"></app-stat-card>
+    }
+    @if (kpi()['creancesClients'] !== undefined) {
+      <app-stat-card label="Créances clients" [value]="ab(kpi()['creancesClients'])" [unit]="ctx.deviseBase()" icon="request_quote" tone="green" link="/app/r/factures_clients"></app-stat-card>
+    }
+    @if (kpi()['patrimoineNet'] !== undefined) {
+      <app-stat-card label="Patrimoine net" [value]="ab(kpi()['patrimoineNet'])" [unit]="ctx.deviseBase()" icon="domain" tone="slate" link="/app/r/immobilisations"></app-stat-card>
+    }
+    @if (kpi()['commandesEnCours'] !== undefined) {
+      <app-stat-card label="Commandes en cours" [value]="kpi()['commandesEnCours']" icon="shopping_cart" tone="pink" link="/app/r/commandes_achat"></app-stat-card>
+    }
+    <app-stat-card label="Alertes actives" [value]="kpi()['alertes'] ?? 0" icon="warning" [tone]="n(kpi()['alertes']) > 0 ? 'orange' : 'green'" link="/app/r/alertes"></app-stat-card>
+  </div>
+
+  <div class="grid-2-1 sec">
+    <div class="card">
+      <h3 class="card-title">Charges et produits par mois <small>{{ ctx.exerciceComptable()?.code }}</small></h3>
+      @if (chargesProduits(); as c) { <div class="chart-box"><canvas baseChart type="bar" [data]="c" [options]="optBar"></canvas></div> }
+      @else { <app-empty icon="bar_chart" title="Aucune écriture comptabilisée" text="Les graphiques apparaissent dès les premières pièces comptabilisées."></app-empty> }
+    </div>
+    <div class="card">
+      <h3 class="card-title">Répartition des charges</h3>
+      @if (charges(); as c) { <div class="chart-box"><canvas baseChart type="doughnut" [data]="c" [options]="optDonut"></canvas></div> }
+      @else { <app-empty icon="donut_large" title="Pas encore de charges"></app-empty> }
+    </div>
+  </div>
+
+  <div class="grid-2 sec">
+    @if (budget(); as b) {
+      <div class="card">
+        <h3 class="card-title">Chaîne de la dépense <small>dotation {{ ab(b.dotation) }}</small></h3>
+        <div class="budget-bars">
+          <div><div class="bb-l"><span>Engagé</span><b>{{ ab(b.engage) }} · {{ pct(b.tEngage) }}</b></div><div class="bb"><span [style.width.%]="b.tEngage" style="background:#7c3aed"></span></div></div>
+          <div><div class="bb-l"><span>Liquidé</span><b>{{ ab(b.liquide) }} · {{ pct(b.tLiquide) }}</b></div><div class="bb"><span [style.width.%]="b.tLiquide" style="background:#2563eb"></span></div></div>
+          <div><div class="bb-l"><span>Payé</span><b>{{ ab(b.paye) }} · {{ pct(b.tPaye) }}</b></div><div class="bb"><span [style.width.%]="b.tPaye" style="background:#059669"></span></div></div>
+        </div>
+        @if (programmes(); as p) { <div class="chart-box petit" style="margin-top:16px"><canvas baseChart type="bar" [data]="p" [options]="optBarH"></canvas></div> }
+      </div>
+    }
+    @if (flux(); as f) {
+      <div class="card"><h3 class="card-title">Flux de trésorerie (12 mois)</h3><div class="chart-box"><canvas baseChart type="line" [data]="f" [options]="optLine"></canvas></div></div>
+    }
+    @if (masse(); as m) {
+      <div class="card"><h3 class="card-title">Masse salariale</h3><div class="chart-box"><canvas baseChart type="line" [data]="m" [options]="optLine"></canvas></div></div>
+    }
+    @if (effectifs(); as e) {
+      <div class="card"><h3 class="card-title">Effectif par catégorie</h3><div class="chart-box"><canvas baseChart type="doughnut" [data]="e" [options]="optDonut"></canvas></div></div>
+    }
+    @if (fournisseurs(); as f) {
+      <div class="card"><h3 class="card-title">Principaux fournisseurs</h3><div class="chart-box"><canvas baseChart type="bar" [data]="f" [options]="optBarH"></canvas></div></div>
+    }
+  </div>
+
+  <div class="grid-2">
+    <div class="card">
+      <h3 class="card-title">Alertes récentes <a mat-button routerLink="/app/r/alertes">Tout voir</a></h3>
+      <div class="liste">
+        @for (a of d()?.['dernieresAlertes'] || []; track a.id) {
+          <div class="ligne"><mat-icon>warning_amber</mat-icon><div><b>{{ a.titre }}</b><small>{{ a.module_source }} · {{ a.date_generation | dateFr: true }}</small></div><app-status [value]="a.niveau_gravite"></app-status></div>
+        } @empty { <app-empty icon="verified" title="Aucune alerte active"></app-empty> }
+      </div>
+    </div>
+    <div class="card">
+      <h3 class="card-title">Activité récente</h3>
+      <div class="liste">
+        @for (h of d()?.['activiteRecente'] || []; track $index) {
+          <div class="ligne"><mat-icon>history</mat-icon><div><b>{{ h.description_action || h.action }}</b><small>{{ h.utilisateur }} · {{ h.module }} · {{ h.date_action | dateFr: true }}</small></div></div>
+        } @empty { <app-empty icon="history" title="Aucune activité"></app-empty> }
+      </div>
+    </div>
+  </div>
+}

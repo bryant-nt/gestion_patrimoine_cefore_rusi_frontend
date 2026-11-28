@@ -1,0 +1,98 @@
+<mat-sidenav-container class="shell">
+  <mat-sidenav [mode]="mobile() ? 'over' : 'side'" [opened]="ouvert()" (closedStart)="ouvert.set(false)" class="sidenav">
+    <div class="brand">
+      <div class="logo">CR</div>
+      <div class="brand-txt"><b>CEFORE-RUSI</b><small>ERP intégré de gestion</small></div>
+    </div>
+    <div class="menu-search">
+      <mat-icon>search</mat-icon>
+      <input placeholder="Filtrer le menu…" [ngModel]="filtreMenu()" (ngModelChange)="filtreMenu.set($event)">
+    </div>
+    <nav class="menu">
+      <a class="item top" routerLink="/app/tableau-de-bord" routerLinkActive="actif"><mat-icon>space_dashboard</mat-icon><span>Tableau de bord</span></a>
+      <a class="item top" routerLink="/app/workflow/taches" routerLinkActive="actif"><mat-icon>task</mat-icon><span>Mes tâches</span></a>
+      @for (m of menu(); track m.key) {
+        <div class="groupe" [class.ouvert]="moduleOuvert() === m.key || !!filtreMenu()">
+          <button class="item groupe-titre" (click)="basculerModule(m.key)">
+            <mat-icon>{{ m.icon }}</mat-icon><span>{{ m.label }}</span><mat-icon class="chev">expand_more</mat-icon>
+          </button>
+          @if (moduleOuvert() === m.key || filtreMenu()) {
+            <div class="sous">
+              <a class="item sub accueil" [routerLink]="['/app/m', m.key]" routerLinkActive="actif" [routerLinkActiveOptions]="{ exact: true }"><mat-icon>apps</mat-icon><span>Vue d'ensemble</span></a>
+              @for (e of m.ecrans; track e.lien) {
+                <a class="item sub op" [routerLink]="e.lien" routerLinkActive="actif"><mat-icon>{{ e.icone }}</mat-icon><span>{{ e.libelle }}</span></a>
+              }
+              @for (t of m.tables; track t.table) {
+                <a class="item sub" [routerLink]="['/app/r', t.table]" routerLinkActive="actif"><span class="pt"></span><span>{{ t.label }}</span></a>
+              }
+            </div>
+          }
+        </div>
+      }
+    </nav>
+    <div class="side-foot">v1.0 · © Bryant</div>
+  </mat-sidenav>
+
+  <mat-sidenav-content class="contenu">
+    <header class="topbar">
+      <button mat-icon-button (click)="ouvert.set(!ouvert())" aria-label="Menu"><mat-icon>menu</mat-icon></button>
+      <div class="global-search">
+        <mat-icon>search</mat-icon>
+        <input placeholder="Aller à un écran ou une table…" [(ngModel)]="rechercheGlobale" [matAutocomplete]="ac">
+        <mat-autocomplete #ac="matAutocomplete" (optionSelected)="aller($event.option.value)">
+          @for (s of filtrees(); track s.lien) {
+            <mat-option [value]="s.lien"><mat-icon>{{ s.icone }}</mat-icon> {{ s.libelle }} <small class="grp">· {{ s.groupe }}</small></mat-option>
+          }
+        </mat-autocomplete>
+      </div>
+      <div class="ctx">
+        @if (ctx.entites().length) {
+          <mat-form-field appearance="outline" subscriptSizing="dynamic" class="sel">
+            <mat-label>Entité</mat-label>
+            <mat-select [value]="ctx.entiteId()" (selectionChange)="entiteChange($event.value)">
+              @for (e of ctx.entites(); track e.id) { <mat-option [value]="e.id">{{ e.sigle || e.code }} — {{ e.nom }}</mat-option> }
+            </mat-select>
+          </mat-form-field>
+        }
+        <mat-form-field appearance="outline" subscriptSizing="dynamic" class="sel petit">
+          <mat-label>Exercice</mat-label>
+          <mat-select [value]="ctx.exerciceComptableId()" (selectionChange)="ctx.changerExerciceComptable($event.value)">
+            @for (e of ctx.exercicesComptablesEntite(); track e.id) { <mat-option [value]="e.id">{{ e.code }}{{ e.statut !== 'OUVERT' ? ' (' + e.statut.toLowerCase() + ')' : '' }}</mat-option> }
+          </mat-select>
+        </mat-form-field>
+        <mat-form-field appearance="outline" subscriptSizing="dynamic" class="sel petit hide-sm">
+          <mat-label>Budget</mat-label>
+          <mat-select [value]="ctx.exerciceBudgetaireId()" (selectionChange)="ctx.changerExerciceBudgetaire($event.value)">
+            @for (e of ctx.exercicesBudgetairesEntite(); track e.id) { <mat-option [value]="e.id">{{ e.code }}</mat-option> }
+          </mat-select>
+        </mat-form-field>
+      </div>
+      <span class="spacer"></span>
+      <button mat-icon-button (click)="theme.basculer()" [matTooltip]="theme.sombre() ? 'Thème clair' : 'Thème sombre'"><mat-icon>{{ theme.sombre() ? 'light_mode' : 'dark_mode' }}</mat-icon></button>
+      <button mat-icon-button [matMenuTriggerFor]="notifs" (menuOpened)="chargerNotifications()" matTooltip="Notifications">
+        <mat-icon [matBadge]="nonLues() || null" matBadgeColor="warn" matBadgeSize="small">notifications</mat-icon>
+      </button>
+      <mat-menu #notifs="matMenu" class="menu-notifs" xPosition="before">
+        <div class="notif-head" (click)="$event.stopPropagation()"><b>Notifications</b>@if (nonLues()) {<button mat-button (click)="toutLire()">Tout marquer lu</button>}</div>
+        @for (n of notifications(); track n['id']) {
+          <button mat-menu-item class="notif" [class.nonlue]="!n['date_lecture']" (click)="lireNotification(n)">
+            <div><b>{{ n['titre'] }}</b><small>{{ n['message'] }}</small><em>{{ n['created_at'] | dateFr: true }}</em></div>
+          </button>
+        } @empty { <div class="notif-vide">Aucune notification</div> }
+        <button mat-menu-item routerLink="/app/notifications"><mat-icon>open_in_new</mat-icon> Toutes les notifications</button>
+      </mat-menu>
+      <button class="user" [matMenuTriggerFor]="profil">
+        <span class="avatar">{{ auth.initiales() }}</span>
+        <span class="user-txt hide-sm"><b>{{ auth.nomComplet() }}</b><small>{{ auth.user()?.roles?.[0] }}</small></span>
+        <mat-icon>expand_more</mat-icon>
+      </button>
+      <mat-menu #profil="matMenu" xPosition="before">
+        <button mat-menu-item routerLink="/app/profil"><mat-icon>person</mat-icon> Mon profil et sécurité</button>
+        <button mat-menu-item routerLink="/app/notifications"><mat-icon>notifications</mat-icon> Mes notifications</button>
+        <mat-divider></mat-divider>
+        <button mat-menu-item (click)="auth.logout()"><mat-icon>logout</mat-icon> Se déconnecter</button>
+      </mat-menu>
+    </header>
+    <main class="page"><router-outlet></router-outlet></main>
+  </mat-sidenav-content>
+</mat-sidenav-container>

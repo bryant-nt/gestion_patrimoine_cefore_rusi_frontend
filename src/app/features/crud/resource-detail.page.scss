@@ -1,0 +1,23 @@
+.card { background:var(--surface); border:1px solid var(--border); border-radius:16px; padding:20px; }
+.grid { display:grid; grid-template-columns:repeat(auto-fill, minmax(230px, 1fr)); gap:16px 24px; }
+.item { display:flex; flex-direction:column; gap:3px; min-width:0; }
+.item.large { grid-column:1 / -1; }
+.k { font-size:.74rem; text-transform:uppercase; letter-spacing:.04em; color:var(--text-muted); font-weight:600; }
+.v { font-size:.95rem; color:var(--text-strong); word-break:break-word; white-space:pre-wrap; }
+.v.num { font-variant-numeric:tabular-nums; font-weight:600; }
+.v.vide { color:var(--text-muted); }
+.lien { color:var(--accent); cursor:pointer; text-decoration:underline dotted; }
+.meta-tech { display:flex; gap:18px; flex-wrap:wrap; margin-top:18px; padding-top:14px; border-top:1px dashed var(--border); color:var(--text-muted); font-size:.8rem; }
+.meta-tech span { display:flex; align-items:center; gap:4px; } .meta-tech mat-icon { font-size:16px; width:16px; height:16px; }
+.onglets { margin-top:18px; }
+.tab-body { padding:16px 2px; }
+.upload { display:flex; align-items:center; gap:8px; padding:14px; border:2px dashed var(--border); border-radius:12px; cursor:pointer; color:var(--accent); margin-bottom:12px; }
+.upload:hover { background:var(--accent-soft); }
+.doc { display:flex; align-items:center; gap:12px; padding:10px 12px; border:1px solid var(--border); border-radius:12px; margin-bottom:8px; background:var(--surface); }
+.doc mat-icon { color:var(--accent); } .doc-info { flex:1; display:flex; flex-direction:column; } .doc-info small { color:var(--text-muted); }
+.wf-inst { display:flex; gap:8px; align-items:center; flex-wrap:wrap; margin-bottom:12px; } .wf-inst small { color:var(--text-muted); }
+.timeline { border-left:2px solid var(--border); margin-left:8px; padding-left:16px; }
+.tl-item { position:relative; display:flex; gap:10px; margin-bottom:14px; }
+.dot { position:absolute; left:-23px; top:4px; width:12px; height:12px; border-radius:50%; background:var(--success); border:2px solid var(--surface); }
+.dot.rej { background:var(--danger); } .tl-item small { color:var(--text-muted); margin-left:6px; } .tl-item p { margin:4px 0 0; color:var(--text-muted); }
+.danger, .danger mat-icon { color:var(--danger) !important; }

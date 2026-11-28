@@ -1,0 +1,146 @@
+<app-page-header title="États comptables" icon="menu_book" subtitle="Grand livre, balances, journaux et centralisateur de l'exercice sélectionné"
+                 [crumbs]="[{ label: 'Comptabilité générale', link: '/app/m/comptabilite' }, { label: 'États' }]">
+  @if (exportable) {
+    <button mat-stroked-button (click)="exporter('pdf')"><mat-icon>picture_as_pdf</mat-icon> PDF</button>
+    <button mat-stroked-button (click)="exporter('xlsx')"><mat-icon>grid_on</mat-icon> Excel</button>
+    <button mat-stroked-button (click)="exporter('csv')"><mat-icon>description</mat-icon> CSV</button>
+  }
+</app-page-header>
+
+<mat-tab-group [selectedIndex]="index" (selectedIndexChange)="changerOnglet($event)" mat-stretch-tabs="false" animationDuration="0ms">
+  @for (o of onglets; track o.cle) { <mat-tab [label]="o.libelle"></mat-tab> }
+</mat-tab-group>
+
+<form class="filtres" [formGroup]="f" (ngSubmit)="charger()">
+  @if (onglet() !== 'centralisateur' && onglet() !== 'balance-agee') {
+    <mat-form-field subscriptSizing="dynamic"><mat-label>Du</mat-label><input matInput [matDatepicker]="d1" formControlName="dateDebut"><mat-datepicker-toggle matIconSuffix [for]="d1"></mat-datepicker-toggle><mat-datepicker #d1></mat-datepicker></mat-form-field>
+    <mat-form-field subscriptSizing="dynamic"><mat-label>Au</mat-label><input matInput [matDatepicker]="d2" formControlName="dateFin"><mat-datepicker-toggle matIconSuffix [for]="d2"></mat-datepicker-toggle><mat-datepicker #d2></mat-datepicker></mat-form-field>
+  }
+  @if (onglet() === 'grand-livre') {
+    <mat-form-field subscriptSizing="dynamic"><mat-label>Du compte</mat-label><input matInput formControlName="compteDebut" placeholder="ex. 401"></mat-form-field>
+    <mat-form-field subscriptSizing="dynamic"><mat-label>Au compte</mat-label><input matInput formControlName="compteFin" placeholder="ex. 409"></mat-form-field>
+    <app-fk-select formControlName="tiersId" table="tiers" label="Tiers" [dense]="true"></app-fk-select>
+  }
+  @if (onglet() === 'grand-livre' || onglet() === 'journal') {
+    <app-fk-select formControlName="journalId" table="journaux_comptables" label="Journal" [dense]="true"></app-fk-select>
+  }
+  @if (onglet() === 'balance') {
+    <mat-form-field subscriptSizing="dynamic"><mat-label>Classe</mat-label><mat-select formControlName="classe"><mat-option value="">Toutes</mat-option>
+      @for (c of ['1','2','3','4','5','6','7','8']; track c) { <mat-option [value]="c">Classe {{ c }}</mat-option> }</mat-select></mat-form-field>
+    <mat-form-field subscriptSizing="dynamic"><mat-label>Niveau (chiffres)</mat-label><mat-select formControlName="niveau"><mat-option [value]="null">Détaillé</mat-option>
+      @for (n of [2, 3, 4]; track n) { <mat-option [value]="n">{{ n }} chiffres</mat-option> }</mat-select></mat-form-field>
+  }
+  @if (onglet() === 'balance-auxiliaire' || onglet() === 'balance-agee') {
+    <mat-form-field subscriptSizing="dynamic"><mat-label>Racine de compte</mat-label><mat-select formControlName="racine">
+      <mat-option value="40">40 — Fournisseurs</mat-option><mat-option value="41">41 — Clients</mat-option><mat-option value="42">42 — Personnel</mat-option>
+      <mat-option value="45">45 — Bailleurs</mat-option><mat-option value="4">4 — Tous les tiers</mat-option></mat-select></mat-form-field>
+  }
+  @if (onglet() === 'balance-agee') {
+    <mat-form-field subscriptSizing="dynamic"><mat-label>Date de référence</mat-label><input matInput [matDatepicker]="d3" formControlName="dateReference"><mat-datepicker-toggle matIconSuffix [for]="d3"></mat-datepicker-toggle><mat-datepicker #d3></mat-datepicker></mat-form-field>
+  }
+  <button mat-flat-button color="primary"><mat-icon>search</mat-icon> Afficher</button>
+</form>
+
+@if (chargement()) { <mat-progress-bar mode="indeterminate"></mat-progress-bar> }
+@if (data(); as d) {
+  <div class="entete-etat">
+    <span><b>{{ d.titre }}</b> · Exercice {{ d.exercice }} · du {{ d.dateDebut | dateFr }} au {{ d.dateFin | dateFr }}</span>
+    @if (d.equilibree !== undefined) { <span class="pill" [class.ok]="d.equilibree" [class.ko]="!d.equilibree">{{ d.equilibree ? 'Balance équilibrée' : 'Balance déséquilibrée' }}</span> }
+  </div>
+  <div class="table-scroll scroll">
+    @switch (onglet()) {
+      @case ('grand-livre') {
+        <table class="etat">
+          <thead><tr><th>Date</th><th>Jnl</th><th>Pièce</th><th>Libellé</th><th>Tiers</th><th>Let.</th><th class="num">Débit</th><th class="num">Crédit</th><th class="num">Solde</th></tr></thead>
+          <tbody>
+            @for (c of d.comptes; track c.numeroCompte) {
+              <tr class="groupe"><td colspan="6">{{ c.numeroCompte }} — {{ c.libelle }}</td><td colspan="2" class="num">Report : {{ c.soldeAnterieur | montant }}</td><td></td></tr>
+              @for (l of c.lignes; track l.ligne_id) {
+                <tr><td>{{ l.date_comptable | dateFr }}</td><td>{{ l.journal_code }}</td><td class="pc" (click)="ouvrirPiece(l.piece_comptable_id)">{{ l.numero_piece }}</td>
+                  <td>{{ l.libelle }}</td><td>{{ l.tiers_nom }}</td><td class="lettre">{{ l.code_lettrage }}</td>
+                  <td class="num">{{ l.debit | montant: 2 : '' }}</td><td class="num">{{ l.credit | montant: 2 : '' }}</td><td class="num">{{ l.solde | montant }}</td></tr>
+              }
+              <tr class="sous-total"><td colspan="6">Total {{ c.numeroCompte }}</td><td class="num">{{ c.totalDebit | montant }}</td><td class="num">{{ c.totalCredit | montant }}</td><td class="num">{{ c.soldeFinal | montant }}</td></tr>
+            }
+            <tr class="total"><td colspan="6">TOTAL GÉNÉRAL</td><td class="num">{{ d.totalDebit | montant }}</td><td class="num">{{ d.totalCredit | montant }}</td><td></td></tr>
+          </tbody>
+        </table>
+        @if (!d.comptes?.length) { <app-empty icon="menu_book" title="Aucune écriture sur la période"></app-empty> }
+      }
+      @case ('balance') {
+        <table class="etat">
+          <thead><tr><th rowspan="2">Compte</th><th rowspan="2">Intitulé</th><th colspan="2" class="num">Soldes antérieurs</th><th colspan="2" class="num">Mouvements</th><th colspan="2" class="num">Soldes de clôture</th></tr>
+            <tr><th class="num">Débit</th><th class="num">Crédit</th><th class="num">Débit</th><th class="num">Crédit</th><th class="num">Débit</th><th class="num">Crédit</th></tr></thead>
+          <tbody>
+            @for (l of d.lignes; track l.numeroCompte) {
+              <tr><td><b>{{ l.numeroCompte }}</b></td><td>{{ l.libelle }}</td>
+                <td class="num">{{ l.soldeAnterieurDebit | montant: 2 : '' }}</td><td class="num">{{ l.soldeAnterieurCredit | montant: 2 : '' }}</td>
+                <td class="num">{{ l.mouvementDebit | montant: 2 : '' }}</td><td class="num">{{ l.mouvementCredit | montant: 2 : '' }}</td>
+                <td class="num">{{ l.soldeDebit | montant: 2 : '' }}</td><td class="num">{{ l.soldeCredit | montant: 2 : '' }}</td></tr>
+            }
+            @for (c of d.totauxParClasse; track c.classe) {
+              <tr class="sous-total"><td colspan="2">Total classe {{ c.classe }}</td><td class="num">{{ c.soldeAnterieurDebit | montant }}</td><td class="num">{{ c.soldeAnterieurCredit | montant }}</td>
+                <td class="num">{{ c.mouvementDebit | montant }}</td><td class="num">{{ c.mouvementCredit | montant }}</td><td class="num">{{ c.soldeDebit | montant }}</td><td class="num">{{ c.soldeCredit | montant }}</td></tr>
+            }
+            <tr class="total"><td colspan="2">TOTAL BALANCE</td><td class="num">{{ d.totaux?.soldeAnterieurDebit | montant }}</td><td class="num">{{ d.totaux?.soldeAnterieurCredit | montant }}</td>
+              <td class="num">{{ d.totaux?.mouvementDebit | montant }}</td><td class="num">{{ d.totaux?.mouvementCredit | montant }}</td><td class="num">{{ d.totaux?.soldeDebit | montant }}</td><td class="num">{{ d.totaux?.soldeCredit | montant }}</td></tr>
+          </tbody>
+        </table>
+      }
+      @case ('balance-auxiliaire') {
+        <table class="etat">
+          <thead><tr><th>Compte</th><th>Code tiers</th><th>Tiers</th><th class="num">Antérieur D</th><th class="num">Antérieur C</th><th class="num">Mvt débit</th><th class="num">Mvt crédit</th><th class="num">Solde D</th><th class="num">Solde C</th></tr></thead>
+          <tbody>
+            @for (l of d.lignes; track $index) {
+              <tr><td>{{ l.numeroCompte }}</td><td><b>{{ l.tiersCode }}</b></td><td>{{ l.tiersNom }}</td>
+                <td class="num">{{ l.soldeAnterieurDebit | montant: 2 : '' }}</td><td class="num">{{ l.soldeAnterieurCredit | montant: 2 : '' }}</td>
+                <td class="num">{{ l.mouvementDebit | montant: 2 : '' }}</td><td class="num">{{ l.mouvementCredit | montant: 2 : '' }}</td>
+                <td class="num">{{ l.soldeDebit | montant: 2 : '' }}</td><td class="num">{{ l.soldeCredit | montant: 2 : '' }}</td></tr>
+            }
+            <tr class="total"><td colspan="3">TOTAL</td><td class="num">{{ d.totaux?.soldeAnterieurDebit | montant }}</td><td class="num">{{ d.totaux?.soldeAnterieurCredit | montant }}</td>
+              <td class="num">{{ d.totaux?.mouvementDebit | montant }}</td><td class="num">{{ d.totaux?.mouvementCredit | montant }}</td><td class="num">{{ d.totaux?.soldeDebit | montant }}</td><td class="num">{{ d.totaux?.soldeCredit | montant }}</td></tr>
+          </tbody>
+        </table>
+      }
+      @case ('balance-agee') {
+        <table class="etat">
+          <thead><tr><th>Compte</th><th>Tiers</th><th class="num">Non échu</th><th class="num">0 – 30 j</th><th class="num">31 – 60 j</th><th class="num">61 – 90 j</th><th class="num">+ 90 j</th><th class="num">Solde</th></tr></thead>
+          <tbody>
+            @for (l of d.lignes; track $index) {
+              <tr><td>{{ l.numeroCompte }}</td><td><b>{{ l.tiersCode }}</b> {{ l.tiersNom }}</td><td class="num">{{ l.nonEchu | montant: 2 : '' }}</td><td class="num">{{ l.j0a30 | montant: 2 : '' }}</td>
+                <td class="num">{{ l.j31a60 | montant: 2 : '' }}</td><td class="num">{{ l.j61a90 | montant: 2 : '' }}</td><td class="num neg">{{ l.plus90 | montant: 2 : '' }}</td><td class="num"><b>{{ l.solde | montant }}</b></td></tr>
+            }
+            <tr class="total"><td colspan="2">TOTAL</td><td class="num">{{ d.totaux?.nonEchu | montant }}</td><td class="num">{{ d.totaux?.j0a30 | montant }}</td><td class="num">{{ d.totaux?.j31a60 | montant }}</td>
+              <td class="num">{{ d.totaux?.j61a90 | montant }}</td><td class="num">{{ d.totaux?.plus90 | montant }}</td><td class="num">{{ d.totaux?.solde | montant }}</td></tr>
+          </tbody>
+        </table>
+      }
+      @case ('journal') {
+        <table class="etat">
+          <thead><tr><th>Date</th><th>Jnl</th><th>Pièce</th><th>Compte</th><th>Libellé</th><th class="num">Débit</th><th class="num">Crédit</th></tr></thead>
+          <tbody>
+            @for (p of d.pieces; track p.pieceId) {
+              @for (l of p.lignes; track l.ligne_id; let first = $first) {
+                <tr><td>{{ first ? (p.date | dateFr) : '' }}</td><td>{{ first ? p.journal : '' }}</td><td class="pc" (click)="ouvrirPiece(p.pieceId)">{{ first ? p.numeroPiece : '' }}</td>
+                  <td><b>{{ l.numero_compte }}</b></td><td>{{ l.libelle }}</td><td class="num">{{ l.debit | montant: 2 : '' }}</td><td class="num">{{ l.credit | montant: 2 : '' }}</td></tr>
+              }
+              <tr class="sous-total"><td colspan="5">Total pièce {{ p.numeroPiece }}</td><td class="num">{{ p.totalDebit | montant }}</td><td class="num">{{ p.totalCredit | montant }}</td></tr>
+            }
+            <tr class="total"><td colspan="5">TOTAL</td><td class="num">{{ d.totalDebit | montant }}</td><td class="num">{{ d.totalCredit | montant }}</td></tr>
+          </tbody>
+        </table>
+      }
+      @case ('centralisateur') {
+        <table class="etat">
+          <thead><tr><th>Période</th><th>Journal</th><th class="num">Pièces</th><th class="num">Total débit</th><th class="num">Total crédit</th></tr></thead>
+          <tbody>
+            @for (l of d.lignes; track $index) {
+              <tr><td>{{ l.periode_libelle }}</td><td><b>{{ l.journal_code }}</b> {{ l.journal_libelle }}</td><td class="num">{{ l.nombre_pieces }}</td><td class="num">{{ l.total_debit | montant }}</td><td class="num">{{ l.total_credit | montant }}</td></tr>
+            }
+          </tbody>
+        </table>
+        @if (!d.lignes?.length) { <app-empty icon="summarize" title="Aucune écriture comptabilisée"></app-empty> }
+      }
+    }
+  </div>
+}

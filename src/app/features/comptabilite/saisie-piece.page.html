@@ -1,0 +1,107 @@
+<app-page-header [title]="piece()?.['numero_piece'] ? 'Pièce ' + piece()?.['numero_piece'] : (piece() ? 'Pièce en brouillon #' + piece()?.['id'] : 'Nouvelle pièce comptable')" icon="edit_note"
+                 [crumbs]="[{ label: 'Comptabilité générale', link: '/app/m/comptabilite' }, { label: 'Saisie', link: '/app/comptabilite/saisie' }, { label: piece() ? 'Pièce' : 'Nouvelle' }]">
+  @if (piece()) { <app-status [value]="piece()?.['statut']"></app-status> }
+  <button mat-stroked-button routerLink="/app/comptabilite/saisie"><mat-icon>arrow_back</mat-icon> Brouillard</button>
+  @if (piece() && peut('CREER')) { <button mat-stroked-button (click)="nouvelle()"><mat-icon>add</mat-icon> Nouvelle</button> }
+</app-page-header>
+
+@if (piece()?.['motif_rejet'] && piece()?.['statut'] === 'REJETEE') {
+  <div class="rejet"><mat-icon>report</mat-icon><div><b>Pièce rejetée</b><span>{{ piece()?.['motif_rejet'] }}</span></div></div>
+}
+
+<div class="card entete" [formGroup]="entete">
+  <app-fk-select formControlName="journalId" table="journaux_comptables" label="Journal" [required]="true" [filtres]="{ estActif: true }"></app-fk-select>
+  <mat-form-field><mat-label>Date de la pièce</mat-label>
+    <input matInput [matDatepicker]="dp" formControlName="datePiece" required><mat-datepicker-toggle matIconSuffix [for]="dp"></mat-datepicker-toggle><mat-datepicker #dp></mat-datepicker></mat-form-field>
+  <mat-form-field class="large"><mat-label>Libellé de la pièce</mat-label><input matInput formControlName="libelle" required maxlength="255"></mat-form-field>
+  <mat-form-field><mat-label>N° de pièce justificative</mat-label><input matInput formControlName="referenceExterne" maxlength="100"></mat-form-field>
+  <mat-form-field><mat-label>Type de pièce</mat-label>
+    <mat-select formControlName="typePiece"><mat-option value="">—</mat-option>
+      @for (t of ['FACTURE', 'AVOIR', 'REGLEMENT', 'ENCAISSEMENT', 'DECAISSEMENT', 'OPERATION_DIVERSE', 'SALAIRE', 'AMORTISSEMENT', 'A_NOUVEAU']; track t) { <mat-option [value]="t">{{ t.replaceAll('_', ' ').toLowerCase() }}</mat-option> }
+    </mat-select></mat-form-field>
+  <mat-form-field><mat-label>Échéance</mat-label>
+    <input matInput [matDatepicker]="de" formControlName="dateEcheance"><mat-datepicker-toggle matIconSuffix [for]="de"></mat-datepicker-toggle><mat-datepicker #de></mat-datepicker></mat-form-field>
+  <app-fk-select formControlName="deviseId" table="devises" label="Devise (vide = devise de base)"></app-fk-select>
+  @if (piece()) {
+    <div class="infos">
+      <span>Exercice <b>{{ piece()?.['exercice_code'] }}</b></span><span>Période <b>{{ piece()?.['periode_libelle'] }}</b></span>
+      <span>Créée par <b>{{ piece()?.['cree_par_nom'] }}</b></span>
+      @if (piece()?.['date_comptabilisation']) { <span>Comptabilisée le <b>{{ piece()?.['date_comptabilisation'] | dateFr: true }}</b></span> }
+    </div>
+  }
+</div>
+
+<div class="card grille">
+  <div class="grille-head">
+    <h3 class="card-title">Lignes d'écriture <small>Entrée : nouvelle ligne · le libellé de la pièce est repris automatiquement</small></h3>
+    <mat-slide-toggle [checked]="analytique()" (change)="analytique.set($event.checked)">Analytique</mat-slide-toggle>
+  </div>
+  <div class="table-scroll">
+    <table class="saisie">
+      <thead><tr>
+        <th class="n">#</th><th class="cpt">Compte</th><th class="tiers">Tiers</th><th class="lib">Libellé</th><th class="mt">Débit</th><th class="mt">Crédit</th><th class="dt">Échéance</th>
+        @if (analytique()) { <th class="ana">Projet</th><th class="ana">Centre de coût</th> }
+        <th class="act"></th>
+      </tr></thead>
+      <tbody>
+        @for (l of lignes.controls; track l; let i = $index) {
+          <tr [formGroup]="l" (keydown)="touche($event, i)">
+            <td class="n">{{ i + 1 }}</td>
+            <td class="cpt"><app-fk-select formControlName="compteComptableId" table="comptes_comptables" label="" placeholder="N° ou libellé" [filtres]="comptesFiltres" [dense]="true"></app-fk-select></td>
+            <td class="tiers"><app-fk-select formControlName="tiersId" table="tiers" label="" placeholder="Tiers" [dense]="true"></app-fk-select></td>
+            <td><mat-form-field subscriptSizing="dynamic" class="w-full"><input matInput formControlName="libelle" maxlength="255"></mat-form-field></td>
+            <td class="mt"><mat-form-field subscriptSizing="dynamic" class="w-full"><input matInput type="number" step="0.01" min="0" formControlName="debit" class="num" (change)="saisieMontant(i, 'debit')"></mat-form-field></td>
+            <td class="mt"><mat-form-field subscriptSizing="dynamic" class="w-full"><input matInput type="number" step="0.01" min="0" formControlName="credit" class="num" (change)="saisieMontant(i, 'credit')"></mat-form-field></td>
+            <td class="dt"><mat-form-field subscriptSizing="dynamic" class="w-full"><input matInput [matDatepicker]="dl" formControlName="dateEcheance"><mat-datepicker-toggle matIconSuffix [for]="dl"></mat-datepicker-toggle><mat-datepicker #dl></mat-datepicker></mat-form-field></td>
+            @if (analytique()) {
+              <td class="ana"><app-fk-select formControlName="projetId" table="projets" label="" placeholder="Projet" [dense]="true"></app-fk-select></td>
+              <td class="ana"><app-fk-select formControlName="centreCoutId" table="centres_couts" label="" placeholder="Centre" [dense]="true"></app-fk-select></td>
+            }
+            <td class="act">
+              @if (modifiable()) {
+                <button mat-icon-button (click)="equilibrer(i)" matTooltip="Équilibrer sur cette ligne"><mat-icon>balance</mat-icon></button>
+                <button mat-icon-button [matMenuTriggerFor]="lm"><mat-icon>more_vert</mat-icon></button>
+                <mat-menu #lm="matMenu">
+                  <button mat-menu-item (click)="ajouter(i)"><mat-icon>add</mat-icon> Insérer une ligne après</button>
+                  <button mat-menu-item (click)="dupliquerLigne(i)"><mat-icon>content_copy</mat-icon> Dupliquer</button>
+                  <button mat-menu-item class="danger" (click)="supprimer(i)"><mat-icon>delete</mat-icon> Supprimer</button>
+                </mat-menu>
+              }
+            </td>
+          </tr>
+        }
+      </tbody>
+      <tfoot><tr>
+        <td colspan="4" class="tot-lib"><div>
+          @if (modifiable()) { <button mat-button color="primary" (click)="ajouter()"><mat-icon>add</mat-icon> Ajouter une ligne</button> } @else { <span></span> }
+          <span>Totaux</span>
+        </div></td>
+        <td class="mt num tot">{{ totaux().debit | montant }}</td><td class="mt num tot">{{ totaux().credit | montant }}</td>
+        <td [attr.colspan]="analytique() ? 4 : 2"></td>
+      </tr></tfoot>
+    </table>
+  </div>
+  <div class="bilan" [class.ok]="ecart() === 0 && totaux().debit > 0" [class.ko]="ecart() !== 0">
+    <mat-icon>{{ ecart() === 0 && totaux().debit > 0 ? 'check_circle' : 'error' }}</mat-icon>
+    @if (ecart() === 0 && totaux().debit > 0) { Pièce équilibrée — {{ totaux().debit | montant }} {{ ctx.deviseBase() }} }
+    @else if (totaux().debit === 0) { Saisissez les montants au débit et au crédit. }
+    @else { Pièce déséquilibrée : écart de {{ (ecart() < 0 ? -ecart() : ecart()) | montant }} au {{ ecart() > 0 ? 'crédit' : 'débit' }} à saisir. }
+  </div>
+</div>
+
+<div class="barre-actions">
+  @if (modifiable() && (peut('CREER') || peut('MODIFIER'))) {
+    <button mat-stroked-button (click)="enregistrer()" [disabled]="enCours()"><mat-icon>save</mat-icon> Enregistrer au brouillard</button>
+    @if (peut('SOUMETTRE')) { <button mat-stroked-button color="primary" (click)="enregistrer('soumettre')" [disabled]="enCours() || ecart() !== 0"><mat-icon>send</mat-icon> Enregistrer et soumettre</button> }
+    @if (peut('COMPTABILISER')) { <button mat-flat-button color="primary" (click)="enregistrer('comptabiliser')" [disabled]="enCours() || ecart() !== 0"><mat-icon>verified</mat-icon> Enregistrer et comptabiliser</button> }
+  }
+  @if (piece(); as p) {
+    @if (p['statut'] === 'SOUMISE' && peut('CONTROLER')) { <button mat-stroked-button (click)="transition('controler')"><mat-icon>fact_check</mat-icon> Contrôler</button> }
+    @if ((p['statut'] === 'SOUMISE' || p['statut'] === 'CONTROLEE') && peut('APPROUVER')) { <button mat-stroked-button color="primary" (click)="transition('approuver')"><mat-icon>thumb_up</mat-icon> Approuver</button> }
+    @if (['SOUMISE', 'CONTROLEE', 'APPROUVEE'].includes(p['statut']) && peut('COMPTABILISER')) { <button mat-flat-button color="primary" (click)="transition('comptabiliser')"><mat-icon>verified</mat-icon> Comptabiliser</button> }
+    @if (['SOUMISE', 'CONTROLEE', 'APPROUVEE'].includes(p['statut']) && peut('REJETER')) { <button mat-stroked-button class="danger" (click)="rejeter()"><mat-icon>block</mat-icon> Rejeter</button> }
+    @if (p['statut'] === 'COMPTABILISEE' && peut('EXTOURNER')) { <button mat-stroked-button class="danger" (click)="extourner()"><mat-icon>undo</mat-icon> Extourner</button> }
+    @if (peut('CREER')) { <button mat-stroked-button (click)="dupliquer()"><mat-icon>content_copy</mat-icon> Dupliquer</button> }
+    @if ((p['statut'] === 'BROUILLON' || p['statut'] === 'REJETEE') && peut('SUPPRIMER')) { <button mat-icon-button class="danger" (click)="supprimerPiece()" matTooltip="Supprimer le brouillon"><mat-icon>delete</mat-icon></button> }
+  }
+</div>

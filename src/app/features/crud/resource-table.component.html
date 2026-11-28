@@ -1,0 +1,120 @@
+<div class="rt" [class.embarque]="embarque">
+  <div class="rt-toolbar">
+    <mat-form-field appearance="outline" class="rt-search" subscriptSizing="dynamic">
+      <mat-icon matPrefix>search</mat-icon>
+      <input matInput [formControl]="recherche" placeholder="Rechercher dans {{ meta?.label?.toLowerCase() }}…">
+      @if (recherche.value) { <button mat-icon-button matSuffix (click)="recherche.setValue('')"><mat-icon>close</mat-icon></button> }
+    </mat-form-field>
+    <div class="rt-tools">
+      @if (champsFiltres.length) {
+        <button mat-stroked-button (click)="filtresOuverts.set(!filtresOuverts())" [class.actif]="nbFiltres() > 0">
+          <mat-icon>filter_list</mat-icon> Filtres @if (nbFiltres()) {<span class="badge">{{ nbFiltres() }}</span>}
+        </button>
+      }
+      @if (meta?.exercice) {
+        <button mat-stroked-button (click)="basculerExercices()" [class.actif]="tousExercices()" matTooltip="Afficher les données de tous les exercices">
+          <mat-icon>date_range</mat-icon> {{ tousExercices() ? 'Tous exercices' : 'Exercice courant' }}
+        </button>
+      }
+      @if (peutSupprimer()) {
+        <button mat-stroked-button (click)="basculerCorbeille()" [class.actif]="corbeille()" matTooltip="Éléments supprimés">
+          <mat-icon>{{ corbeille() ? 'list' : 'delete_sweep' }}</mat-icon> {{ corbeille() ? 'Liste active' : 'Corbeille' }}
+        </button>
+      }
+      @if (peutExporter()) {
+        <button mat-stroked-button [matMenuTriggerFor]="exp"><mat-icon>download</mat-icon> Exporter</button>
+        <mat-menu #exp="matMenu">
+          <button mat-menu-item (click)="exporter('xlsx')"><mat-icon>grid_on</mat-icon> Excel (.xlsx)</button>
+          <button mat-menu-item (click)="exporter('csv')"><mat-icon>description</mat-icon> CSV</button>
+        </mat-menu>
+      }
+      <button mat-icon-button (click)="charger()" matTooltip="Actualiser"><mat-icon>refresh</mat-icon></button>
+      @if (peutCreer() && !corbeille()) {
+        <button mat-flat-button color="primary" (click)="nouveau()"><mat-icon>add</mat-icon> Nouveau</button>
+      }
+    </div>
+  </div>
+
+  @if (filtresOuverts()) {
+    <div class="rt-filtres" [formGroup]="filtres">
+      @for (f of champsFiltres; track f.name) {
+        @switch (f.type) {
+          @case ('enum') {
+            <mat-form-field appearance="outline" subscriptSizing="dynamic"><mat-label>{{ f.label }}</mat-label>
+              <mat-select [formControlName]="f.name"><mat-option [value]="null">Tous</mat-option>
+                @for (o of f.options || []; track o) { <mat-option [value]="o">{{ o.replaceAll('_', ' ').toLowerCase() }}</mat-option> }
+              </mat-select></mat-form-field>
+          }
+          @case ('bool') {
+            <mat-form-field appearance="outline" subscriptSizing="dynamic"><mat-label>{{ f.label }}</mat-label>
+              <mat-select [formControlName]="f.name"><mat-option [value]="null">Tous</mat-option><mat-option [value]="true">Oui</mat-option><mat-option [value]="false">Non</mat-option></mat-select></mat-form-field>
+          }
+          @case ('fk') {
+            <app-fk-select [formControlName]="f.name" [table]="f.fk!" [label]="f.label" [dense]="true"></app-fk-select>
+          }
+          @case ('date') {
+            <mat-form-field appearance="outline" subscriptSizing="dynamic"><mat-label>{{ f.label }} — du</mat-label>
+              <input matInput [matDatepicker]="d1" [formControlName]="f.name + 'From'"><mat-datepicker-toggle matIconSuffix [for]="d1"></mat-datepicker-toggle><mat-datepicker #d1></mat-datepicker></mat-form-field>
+            <mat-form-field appearance="outline" subscriptSizing="dynamic"><mat-label>au</mat-label>
+              <input matInput [matDatepicker]="d2" [formControlName]="f.name + 'To'"><mat-datepicker-toggle matIconSuffix [for]="d2"></mat-datepicker-toggle><mat-datepicker #d2></mat-datepicker></mat-form-field>
+          }
+          @default {
+            <mat-form-field appearance="outline" subscriptSizing="dynamic"><mat-label>{{ f.label }}</mat-label><input matInput [formControlName]="f.name"></mat-form-field>
+          }
+        }
+      }
+      <div class="rt-filtres-actions">
+        <button mat-button (click)="reinitialiserFiltres()">Réinitialiser</button>
+        <button mat-flat-button color="primary" (click)="appliquerFiltres()"><mat-icon>check</mat-icon> Appliquer</button>
+      </div>
+    </div>
+  }
+
+  @if (corbeille()) {
+    <div class="rt-banner"><mat-icon>delete_sweep</mat-icon> Vous consultez la corbeille : les éléments peuvent être restaurés.</div>
+  }
+
+  <div class="rt-table-wrap">
+    @if (chargement()) { <mat-progress-bar mode="indeterminate" class="rt-progress"></mat-progress-bar> }
+    <table mat-table [dataSource]="lignes()" matSort (matSortChange)="trier($event)" class="rt-table">
+      @for (c of colonnes; track c.name) {
+        <ng-container [matColumnDef]="c.name">
+          <th mat-header-cell *matHeaderCellDef mat-sort-header [class.num]="numerique(c)">{{ c.label }}</th>
+          <td mat-cell *matCellDef="let r" [class.num]="numerique(c)" [class.code]="c.name === meta.codeField">
+            @if (c.name === 'statut' || c.type === 'enum' && c.name.startsWith('statut')) { <app-status [value]="r[c.name]"></app-status> }
+            @else if (c.type === 'bool') { <mat-icon class="bool" [class.on]="r[c.name]">{{ r[c.name] ? 'check_circle' : 'radio_button_unchecked' }}</mat-icon> }
+            @else { {{ cellule(r, c) }} }
+          </td>
+        </ng-container>
+      }
+      <ng-container matColumnDef="actions" stickyEnd>
+        <th mat-header-cell *matHeaderCellDef class="col-actions"></th>
+        <td mat-cell *matCellDef="let r" class="col-actions" (click)="$event.stopPropagation()">
+          @if (corbeille()) {
+            <button mat-stroked-button color="primary" (click)="restaurer(r)"><mat-icon>restore_from_trash</mat-icon> Restaurer</button>
+          } @else {
+            @if (peutModifier(r)) { <button mat-icon-button (click)="modifier(r)" matTooltip="Modifier"><mat-icon>edit</mat-icon></button> }
+            <button mat-icon-button [matMenuTriggerFor]="menu" matTooltip="Plus d'actions"><mat-icon>more_vert</mat-icon></button>
+            <mat-menu #menu="matMenu" xPosition="before">
+              <button mat-menu-item (click)="ouvrir(r)"><mat-icon>visibility</mat-icon> Voir le détail</button>
+              @for (a of actionsLigne(r); track a.cle) {
+                <button mat-menu-item (click)="lancer(a, r)" [class.danger]="a.danger"><mat-icon>{{ a.icone }}</mat-icon> {{ a.libelle }}</button>
+              }
+              @if (peutSupprimer() && !verrouille(r)) {
+                <mat-divider></mat-divider>
+                <button mat-menu-item class="danger" (click)="supprimer(r)"><mat-icon>delete</mat-icon> Supprimer</button>
+              }
+            </mat-menu>
+          }
+        </td>
+      </ng-container>
+      <tr mat-header-row *matHeaderRowDef="colonnesAffichees; sticky: true"></tr>
+      <tr mat-row *matRowDef="let r; columns: colonnesAffichees" (click)="ouvrir(r)" class="rt-row"></tr>
+    </table>
+    @if (!chargement() && lignes().length === 0) {
+      <app-empty [icon]="corbeille() ? 'delete_outline' : 'inbox'" [title]="corbeille() ? 'Corbeille vide' : 'Aucun enregistrement'"
+                 [text]="auth.can(meta?.permission, 'CONSULTER') ? 'Modifiez la recherche ou les filtres, ou créez un nouvel enregistrement.' : 'Vous n’avez pas la permission de consulter ces données.'"></app-empty>
+    }
+  </div>
+  <mat-paginator [length]="total()" [pageIndex]="page" [pageSize]="taille" [pageSizeOptions]="[10, 20, 50, 100]" (page)="paginer($event)" showFirstLastButtons></mat-paginator>
+</div>

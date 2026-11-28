@@ -1,0 +1,91 @@
+@if (meta) {
+  <app-page-header [title]="titre() || meta.label" [icon]="module()?.icon"
+                   [crumbs]="[{ label: module()?.label ?? meta.module, link: '/app/m/' + meta.module }, { label: meta.label, link: '/app/r/' + meta.table }, { label: 'Détail' }]">
+    <button mat-stroked-button (click)="retour()"><mat-icon>arrow_back</mat-icon> Liste</button>
+    @if (ligne()?.['statut']) { <app-status [value]="ligne()?.['statut']"></app-status> }
+    @if (actionsDisponibles.length) {
+      <button mat-stroked-button color="primary" [matMenuTriggerFor]="ops"><mat-icon>bolt</mat-icon> Actions</button>
+      <mat-menu #ops="matMenu">
+        @for (a of actionsDisponibles; track a.cle) {
+          <button mat-menu-item (click)="lancer(a)" [class.danger]="a.danger"><mat-icon>{{ a.icone }}</mat-icon> {{ a.libelle }}</button>
+        }
+      </mat-menu>
+    }
+    @if (!meta.readOnly) {
+      <button mat-stroked-button (click)="demarrerWorkflow()" matTooltip="Soumettre au circuit de validation"><mat-icon>account_tree</mat-icon> Circuit</button>
+    }
+    @if (peutModifier()) { <button mat-flat-button color="primary" (click)="modifier()"><mat-icon>edit</mat-icon> Modifier</button> }
+    @if (!meta.readOnly && auth.can(meta.permission, 'SUPPRIMER')) {
+      <button mat-icon-button class="danger" (click)="supprimer()" matTooltip="Supprimer"><mat-icon>delete</mat-icon></button>
+    }
+  </app-page-header>
+
+  @if (!ligne()) { <mat-progress-bar mode="indeterminate"></mat-progress-bar> }
+  @else {
+    <div class="card fiche">
+      <div class="grid">
+        @for (f of champs; track f.name) {
+          <div class="item" [class.large]="f.type === 'text' || f.type === 'json'">
+            <span class="k">{{ f.label }}</span>
+            @if (f.name === 'statut') { <span class="v"><app-status [value]="ligne()?.[f.name]"></app-status></span> }
+            @else if (lienFk(f)) { <a class="v lien" (click)="aller(f)">{{ valeur(f) }}</a> }
+            @else { <span class="v" [class.num]="f.type === 'decimal'" [class.vide]="!valeur(f)">{{ valeur(f) || '—' }}</span> }
+          </div>
+        }
+      </div>
+      <div class="meta-tech">
+        <span><mat-icon>schedule</mat-icon> Créé le {{ ligne()?.['createdAt'] | dateFr: true }}</span>
+        @if (ligne()?.['updatedAt']) { <span><mat-icon>update</mat-icon> Modifié le {{ ligne()?.['updatedAt'] | dateFr: true }}</span> }
+        <span><mat-icon>tag</mat-icon> Identifiant {{ ligne()?.['id'] }} · version {{ ligne()?.['version'] }}</span>
+      </div>
+    </div>
+
+    <mat-tab-group class="onglets" animationDuration="150ms" mat-stretch-tabs="false">
+      @for (e of enfants; track e.table) {
+        <mat-tab [label]="e.label">
+          <ng-template matTabContent>
+            <div class="tab-body"><app-resource-table [table]="e.table" [fixe]="e.fixe" [embarque]="true" [taille]="10"></app-resource-table></div>
+          </ng-template>
+        </mat-tab>
+      }
+      <mat-tab label="Documents ({{ documents().length }})">
+        <div class="tab-body">
+          @if (auth.has('DOCUMENTS_CREER')) {
+            <label class="upload"><mat-icon>upload_file</mat-icon> Joindre un document (PDF, image, Office — 20 Mo max)
+              <input type="file" hidden (change)="televerser($event)"></label>
+          }
+          @for (d of documents(); track d['id']) {
+            <div class="doc">
+              <mat-icon>description</mat-icon>
+              <div class="doc-info"><b>{{ d['titre'] || d['nom_fichier'] }}</b><small>{{ d['code_document'] }} · v{{ d['version_courante'] }} · {{ taille(d['taille_octets']) }} · {{ d['created_at'] | dateFr: true }}</small></div>
+              <button mat-icon-button (click)="telecharger(d)" matTooltip="Télécharger"><mat-icon>download</mat-icon></button>
+            </div>
+          } @empty { <app-empty icon="folder_open" title="Aucun document joint"></app-empty> }
+        </div>
+      </mat-tab>
+      <mat-tab label="Circuit de validation">
+        <div class="tab-body">
+          @for (i of workflow().instances || []; track i['id']) {
+            <div class="wf-inst"><b>{{ i['workflow'] }}</b> — étape « {{ i['etape'] || 'terminé' }} » <app-status [value]="i['statut']"></app-status>
+              <small>démarré le {{ i['date_demarrage'] | dateFr: true }}</small></div>
+          }
+          <div class="timeline">
+            @for (a of workflow().actions || []; track a['id']) {
+              <div class="tl-item"><span class="dot" [class.rej]="a['decision'] === 'REJETER'"></span>
+                <div><b>{{ a['etape'] }}</b> · {{ a['decision'] || a['type_action'] }} par {{ a['acteur'] }} <small>{{ a['date_action'] | dateFr: true }}</small>
+                  @if (a['commentaire']) { <p>{{ a['commentaire'] }}</p> }</div></div>
+            }
+          </div>
+          @if (!(workflow().instances || []).length) { <app-empty icon="account_tree" title="Aucun circuit lancé" text="Utilisez le bouton « Circuit » pour soumettre cet enregistrement à validation."></app-empty> }
+        </div>
+      </mat-tab>
+      @if (auth.has('HISTORIQUE_AUDIT_CONSULTER')) {
+        <mat-tab label="Historique (audit)">
+          <ng-template matTabContent>
+            <div class="tab-body"><app-resource-table table="historique_audit" [fixe]="fixeAudit" [embarque]="true" [taille]="10"></app-resource-table></div>
+          </ng-template>
+        </mat-tab>
+      }
+    </mat-tab-group>
+  }
+}
