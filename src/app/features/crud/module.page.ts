@@ -20,7 +20,7 @@ import { ECRANS_MODULES } from '../../layout/navigation';
         <h3 class="sec">Opérations</h3>
         <div class="tiles">
           @for (e of ecrans(); track e.lien) {
-            <a class="tile op" [routerLink]="e.lien"><mat-icon>{{ e.icone }}</mat-icon><div><b>{{ e.libelle }}</b><small>{{ e.description }}</small></div></a>
+            <a class="tile op" [routerLink]="e.lien" [queryParams]="e.params ?? null"><mat-icon>{{ e.icone }}</mat-icon><div><b>{{ e.libelle }}</b><small>{{ e.description }}</small></div></a>
           }
         </div>
       }

@@ -20,7 +20,7 @@
             <div class="sous">
               <a class="item sub accueil" [routerLink]="['/app/m', m.key]" routerLinkActive="actif" [routerLinkActiveOptions]="{ exact: true }"><mat-icon>apps</mat-icon><span>Vue d'ensemble</span></a>
               @for (e of m.ecrans; track e.lien) {
-                <a class="item sub op" [routerLink]="e.lien" routerLinkActive="actif"><mat-icon>{{ e.icone }}</mat-icon><span>{{ e.libelle }}</span></a>
+                <a class="item sub op" [routerLink]="e.lien" [queryParams]="e.params ?? null" routerLinkActive="actif"><mat-icon>{{ e.icone }}</mat-icon><span>{{ e.libelle }}</span></a>
               }
               @for (t of m.tables; track t.table) {
                 <a class="item sub" [routerLink]="['/app/r', t.table]" routerLinkActive="actif"><span class="pt"></span><span>{{ t.label }}</span></a>
@@ -30,7 +30,7 @@
         </div>
       }
     </nav>
-    <div class="side-foot">v1.0 · © Bryant</div>
+    <div class="side-foot">v1.0 · © Ministère des Finances — Burundi</div>
   </mat-sidenav>
 
   <mat-sidenav-content class="contenu">

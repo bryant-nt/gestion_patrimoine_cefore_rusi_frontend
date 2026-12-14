@@ -22,6 +22,7 @@ export const routes: Routes = [
 
       { path: 'comptabilite/saisie', ...P('PIECES_COMPTABLES_CONSULTER'), loadComponent: () => import('./features/comptabilite/saisie-liste.page').then(m => m.SaisieListePage), title: 'Saisie comptable' },
       { path: 'comptabilite/saisie/:id', ...P('PIECES_COMPTABLES_CONSULTER', 'PIECES_COMPTABLES_CREER'), loadComponent: () => import('./features/comptabilite/saisie-piece.page').then(m => m.SaisiePiecePage), title: 'Pièce comptable' },
+      { path: 'rapports/canevas', loadComponent: () => import('./features/rapports/canevas.page').then(m => m.CanevasPage), title: 'Canevas CEFORE-RUSI' },
       { path: 'comptabilite/etats', ...P('COMPTABILITE_ETATS_CONSULTER'), loadComponent: () => import('./features/comptabilite/etats.page').then(m => m.EtatsPage), title: 'États comptables' },
       { path: 'comptabilite/etats-financiers', ...P('COMPTABILITE_ETATS_CONSULTER'), loadComponent: () => import('./features/comptabilite/etats-financiers.page').then(m => m.EtatsFinanciersPage), title: 'États financiers' },
       { path: 'comptabilite/lettrage', ...P('LETTRAGES_CONSULTER', 'LETTRAGES_LETTRER'), loadComponent: () => import('./features/comptabilite/lettrage.page').then(m => m.LettragePage), title: 'Lettrage' },

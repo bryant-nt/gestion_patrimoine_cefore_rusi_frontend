@@ -53,7 +53,7 @@ export class ShellComponent implements OnInit, OnDestroy {
   readonly suggestions = computed(() => {
     const tout: { libelle: string; lien: string; icone: string; groupe: string }[] = [];
     for (const m of this.menu()) {
-      m.ecrans.forEach(e => tout.push({ libelle: e.libelle, lien: e.lien, icone: e.icone, groupe: m.label }));
+      m.ecrans.forEach(e => tout.push({ libelle: e.libelle, lien: e.lien + (e.params ? '?' + new URLSearchParams(e.params).toString() : ''), icone: e.icone, groupe: m.label }));
       m.tables.forEach(t => tout.push({ libelle: t.label, lien: '/app/r/' + t.table, icone: 'table_view', groupe: m.label }));
     }
     return tout;

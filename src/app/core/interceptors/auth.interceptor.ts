@@ -28,11 +28,13 @@ export const authInterceptor: HttpInterceptorFn = (req, next) => {
       if (err.status !== 401 || publique || req.url.includes('/auth/logout')) {
         return throwError(() => err);
       }
+      // Seul l'échec du renouvellement ferme la session ; une erreur métier sur la requête rejouée
+      // (422, 403…) est simplement transmise à l'écran.
       return auth.refresh().pipe(
-        switchMap(t => next(preparer(req, t))),
         catchError(e => {
           auth.expirer();
           return throwError(() => e);
-        }));
+        }),
+        switchMap(t => next(preparer(req, t))));
     }));
 };

@@ -67,7 +67,11 @@ export class FkSelectComponent implements ControlValueAccessor, OnInit {
         return this.opts.rechercher(this.table, v, this.filtres).pipe(catchError(() => of([])));
       })
     ).subscribe(l => { this.options.set(l); this.chargement.set(false); });
-    this.saisie.setValue('', { emitEvent: true });
+    // Chargement initial des options SANS passer par valueChanges : sinon cette première émission (différée de 250 ms)
+    // arrivait après writeValue() et remettait à null la valeur d'un enregistrement chargé.
+    this.chargement.set(true);
+    this.opts.rechercher(this.table, '', this.filtres).pipe(catchError(() => of([])))
+      .subscribe(l => { this.options.set(l); this.chargement.set(false); });
   }
 
   choisir(e: MatAutocompleteSelectedEvent): void {

@@ -68,7 +68,7 @@ export class ResourceDetailPage implements OnInit {
       this.id = Number(p.get('id'));
       this.champs = m.fields.filter(f => f.type !== 'password');
       this.fixeAudit = { tableConcernee: m.table, enregistrementId: this.id };
-      this.enfants = m.children.map(c => ({ ...c, label: Registry.get(c.table)?.label ?? c.table, fixe: { [c.field]: this.id } as Record<string, unknown> }))
+      this.enfants = m.children.map(c => ({ ...c, label: c.label ?? Registry.get(c.table)?.label ?? c.table, fixe: { [c.field]: this.id } as Record<string, unknown> }))
         .filter(c => this.auth.can(Registry.get(c.table)!.permission, 'CONSULTER'));
       this.charger();
     });

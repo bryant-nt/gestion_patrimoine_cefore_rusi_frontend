@@ -24,7 +24,7 @@
       @if (peutExporter()) {
         <button mat-stroked-button [matMenuTriggerFor]="exp"><mat-icon>download</mat-icon> Exporter</button>
         <mat-menu #exp="matMenu">
-          <button mat-menu-item (click)="exporter('xlsx')"><mat-icon>grid_on</mat-icon> Excel (.xlsx)</button>
+          <button mat-menu-item (click)="exporter('xlsx')"><mat-icon>grid_on</mat-icon> Excel (.xlsx){{ canevasCode() ? ' — canevas ' + canevasCode() : '' }}</button>
           <button mat-menu-item (click)="exporter('csv')"><mat-icon>description</mat-icon> CSV</button>
         </mat-menu>
       }

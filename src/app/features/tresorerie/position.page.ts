@@ -22,17 +22,23 @@ import { FieldDef } from '../../shared/components/dynamic-form';
   template: `
     <app-page-header title="Position de trésorerie" icon="account_balance_wallet" subtitle="Soldes en temps réel des comptes bancaires et des caisses"
                      [crumbs]="[{ label: 'Trésorerie', link: '/app/m/tresorerie' }, { label: 'Position' }]">
-      @if (auth.has('MOUVEMENTS_TRESORERIE_CREER')) {
-        <button mat-stroked-button (click)="operation('ENCAISSEMENT')"><mat-icon>south_west</mat-icon> Encaissement</button>
-        <button mat-stroked-button (click)="operation('DECAISSEMENT')"><mat-icon>north_east</mat-icon> Décaissement</button>
-        <button mat-flat-button color="primary" (click)="operation('VIREMENT')"><mat-icon>swap_horiz</mat-icon> Virement interne</button>
-      }
     </app-page-header>
     @if (p(); as p) {
+      <div class="card" style="margin-bottom:16px;display:flex;gap:12px;align-items:center">
+        <mat-icon style="color:var(--accent)">info</mat-icon>
+        <div>La trésorerie est <b>alimentée automatiquement par la comptabilité générale</b> : chaque pièce comptabilisée sur un compte de banque (56x)
+          ou de caisse (57x) apparaît ici, sans saisie. Les soldes partent du solde initial de chaque compte bancaire et de chaque caisse.</div>
+      </div>
+      @for (cp of p.comptesPartages ?? []; track cp.numero_compte) {
+        <div class="card" style="margin-bottom:16px;border-left:4px solid #e0a030">
+          ⚠️ Le compte comptable <b>{{ cp.numero_compte }}</b> est utilisé par plusieurs comptes bancaires ({{ cp.comptes }}).
+          Donnez à chaque compte bancaire son propre compte comptable (ex. 56111, 56112…) pour que chaque banque ait son solde exact.
+        </div>
+      }
       <div class="kpis">
         <app-stat-card label="Trésorerie totale" [value]="ab(p.total)" [unit]="ctx.deviseBase()" icon="account_balance_wallet" tone="blue"></app-stat-card>
         <app-stat-card label="Banques" [value]="ab(somme(p.banques))" icon="account_balance" tone="violet" [sub]="(p.banques?.length ?? 0) + ' compte(s)'"></app-stat-card>
-        <app-stat-card label="Caisses" [value]="ab(somme(p.caisses))" icon="point_of_sale" tone="teal" [sub]="ouvertes() + ' caisse(s) ouverte(s)'"></app-stat-card>
+        <app-stat-card label="Caisses" [value]="ab(somme(p.caisses))" icon="point_of_sale" tone="teal" [sub]="(p.caisses?.length ?? 0) + ' caisse(s)'"></app-stat-card>
         <app-stat-card label="Ordres à payer" [value]="ab(p.ordresAPayer?.montant)" icon="pending_actions" tone="orange" [sub]="p.ordresAPayer?.nombre + ' ordre(s)'" link="/app/r/ordres_paiement"></app-stat-card>
       </div>
       <div class="grid-2-1">
@@ -40,18 +46,15 @@ import { FieldDef } from '../../shared/components/dynamic-form';
           <div class="card" style="margin-bottom:16px">
             <h3 class="card-title">Comptes bancaires</h3>
             <table class="etat"><thead><tr><th>Code</th><th>Compte</th><th>Banque</th><th>N°</th><th class="num">Solde</th></tr></thead>
-              <tbody>@for (b of p.banques; track b.id) {<tr><td><b>{{ b.code }}</b></td><td>{{ b.libelle }}</td><td>{{ b.banque }}</td><td class="muted">{{ b.numero_masque }}</td><td class="num" [class.neg]="n(b.solde) < 0"><b>{{ b.solde | montant }}</b> {{ b.devise }}</td></tr>}</tbody></table>
+              <tbody>@for (b of p.banques; track b.id) {<tr><td><b>{{ b.code }}</b></td><td>{{ b.libelle }}</td><td>{{ b.banque }}</td><td class="muted">{{ b.numero_masque }}</td><td class="num" [class.neg]="n(b.solde) < 0"><b>{{ b.solde | montant }}</b> {{ b.devise }}@if (b.horsTotal) {<br><small class="muted">sans taux de change : non compté dans le total</small>} @else if (b.soldeDeviseBase !== null && b.soldeDeviseBase !== undefined && n(b.soldeDeviseBase) !== n(b.solde)) {<br><small class="muted">≈ {{ b.soldeDeviseBase | montant }} {{ ctx.deviseBase() }}</small>}</td></tr>}</tbody></table>
           </div>
           <div class="card">
             <h3 class="card-title">Caisses</h3>
-            <table class="etat"><thead><tr><th>Code</th><th>Caisse</th><th>État</th><th class="num">Plafond</th><th class="num">Solde</th><th></th></tr></thead>
+            <table class="etat"><thead><tr><th>Code</th><th>Caisse</th><th></th><th class="num">Plafond</th><th class="num">Solde</th><th></th></tr></thead>
               <tbody>@for (c of p.caisses; track c.id) {
-                <tr><td><b>{{ c.code }}</b></td><td>{{ c.libelle }}</td><td><span class="pill" [class.ok]="n(c.ouverte) > 0">{{ n(c.ouverte) > 0 ? 'Ouverte' : 'Fermée' }}</span></td>
+                <tr><td><b>{{ c.code }}</b></td><td>{{ c.libelle }}</td><td></td>
                   <td class="num">{{ c.plafond | montant }}</td><td class="num" [class.neg]="n(c.plafond) > 0 && n(c.solde) > n(c.plafond)"><b>{{ c.solde | montant }}</b> {{ c.devise }}</td>
-                  <td class="num">
-                    @if (n(c.ouverte) === 0 && auth.has('OUVERTURES_CAISSES_OUVRIR')) { <button mat-stroked-button (click)="ouvrir(c)"><mat-icon>lock_open</mat-icon> Ouvrir</button> }
-                    @if (n(c.ouverte) > 0 && auth.has('FERMETURES_CAISSES_FERMER')) { <button mat-stroked-button (click)="fermer(c)"><mat-icon>lock</mat-icon> Arrêter</button> }
-                  </td></tr>
+                  <td></td></tr>
               }</tbody></table>
           </div>
         </div>
@@ -72,8 +75,8 @@ export class PositionTresoreriePage {
   optD = optionsDonut();
   ouvertes = computed(() => (this.p()?.caisses ?? []).filter((c: any) => nombre(c.ouverte) > 0).length);
   repartition = computed<ChartData<'doughnut'> | null>(() => {
-    const l = [...(this.p()?.banques ?? []), ...(this.p()?.caisses ?? [])].filter((x: any) => nombre(x.solde) > 0);
-    return l.length ? donut(l.map((x: any) => x.libelle), l.map((x: any) => nombre(x.solde))) : null;
+    const l = [...(this.p()?.banques ?? []), ...(this.p()?.caisses ?? [])].filter((x: any) => !x.horsTotal && nombre(x.soldeDeviseBase ?? x.solde) > 0);
+    return l.length ? donut(l.map((x: any) => x.libelle), l.map((x: any) => nombre(x.soldeDeviseBase ?? x.solde))) : null;
   });
 
   constructor() {
@@ -85,7 +88,7 @@ export class PositionTresoreriePage {
   }
 
   somme(l: any[]): number {
-    return (l ?? []).reduce((a, x) => a + nombre(x.solde), 0);
+    return (l ?? []).reduce((a, x) => a + (x.horsTotal ? 0 : nombre(x.soldeDeviseBase ?? x.solde)), 0);
   }
 
   operation(type: 'ENCAISSEMENT' | 'DECAISSEMENT' | 'VIREMENT'): void {

@@ -81,12 +81,7 @@ export const ROW_ACTIONS: Record<string, RowAction[]> = {
     { cle: 'confirmer', libelle: 'Confirmer (relevé bancaire)', icone: 'task_alt', permission: 'PAIEMENTS_CONFIRMER', url: `${T}/paiements/{id}/confirmer`, statuts: ['EXECUTE'], requete: [texte('referenceBancaire', 'Référence bancaire')] },
     { cle: 'annuler', libelle: 'Annuler (contre-passation)', icone: 'undo', permission: 'PAIEMENTS_ANNULER', url: `${T}/paiements/{id}/annuler`, corps: 'motif', danger: true, statuts: ['EXECUTE', 'CONFIRME'] }
   ],
-  caisses: [
-    { cle: 'ouvrir', libelle: 'Ouvrir la caisse', icone: 'lock_open', permission: 'OUVERTURES_CAISSES_OUVRIR', url: `${T}/caisses/{id}/ouvrir`, corps: [montant('montant', 'Fonds de caisse'), { name: 'observations', label: 'Observations', type: 'text' }] }
-  ],
-  ouvertures_caisses: [
-    { cle: 'fermer', libelle: 'Fermer et arrêter la caisse', icone: 'lock', permission: 'FERMETURES_CAISSES_FERMER', url: `${T}/ouvertures/{id}/fermer`, statuts: ['OUVERTE'], corps: [montant('montant', 'Solde physique compté', true), { name: 'observations', label: "Motif de l'écart éventuel", type: 'text' }] }
-  ],
+  // caisses : plus d'ouverture / arrêté en trésorerie — les mouvements viennent de la comptabilité générale
   releves_bancaires: [
     { cle: 'rapprocher', libelle: 'Rapprochement automatique', icone: 'join_inner', permission: 'RAPPROCHEMENTS_BANCAIRES_RAPPROCHER', url: `${T}/releves/{id}/rapprocher` }
   ],
@@ -162,7 +157,19 @@ export const ROW_ACTIONS: Record<string, RowAction[]> = {
     { cle: 'valider', libelle: 'Valider', icone: 'verified', permission: 'DECLARATIONS_FISCALES_VALIDER', url: '/api/v1/declaration/operations/fiscales/{id}/valider', statuts: ['BROUILLON', 'EN_PREPARATION', 'A_VALIDER'] },
     { cle: 'transmettre', libelle: 'Marquer comme transmise', icone: 'outgoing_mail', permission: 'DECLARATIONS_FISCALES_VALIDER', url: '/api/v1/declaration/operations/fiscales/{id}/transmettre', statuts: ['VALIDEE'], requete: [texte('reference', 'Référence de dépôt')] }
   ],
+  exercices_budgetaires: [
+    { cle: 'trimestres', libelle: 'Générer les 4 trimestres', icone: 'date_range', permission: 'PERIODES_BUDGETAIRES_CREER', url: '/api/v1/exercice/exercices-budgetaires/{id}/generer-trimestres', confirmation: 'Générer les périodes trimestrielles de cet exercice (T1, T2, T3, T4) à partir de ses dates ? Les périodes existantes de cet exercice seront remplacées.' }
+  ],
+  periodes_budgetaires: [
+    { cle: 'cloturer', libelle: 'Clôturer le trimestre', icone: 'lock', permission: 'PERIODES_BUDGETAIRES_CLOTURER', url: '/api/v1/exercice/periodes-budgetaires/{id}/cloturer', corps: 'motifOptionnel', statuts: ['OUVERTE', 'ROUVERTE'] },
+    { cle: 'rouvrir', libelle: 'Rouvrir le trimestre', icone: 'lock_open', permission: 'PERIODES_BUDGETAIRES_ROUVRIR', url: '/api/v1/exercice/periodes-budgetaires/{id}/rouvrir', corps: 'motif', danger: true, statuts: ['CLOTUREE'] }
+  ],
+  journaux_comptables: [
+    { cle: 'fiche', libelle: 'Voir la fiche du journal', icone: 'info', permission: 'JOURNAUX_COMPTABLES_CONSULTER', url: '', route: '/app/r/journaux_comptables/{id}' }
+  ],
   exercices_comptables: [
+    { cle: 'redecouper', libelle: 'Redécouper les périodes (trimestres)', icone: 'view_week', permission: 'PERIODES_COMPTABLES_CREER', url: '/api/v1/comptabilite/cloture/exercices/{id}/regenerer-periodes', statuts: ['OUVERT'], confirmation: 'Refaire le découpage de cet exercice selon ses dates et le paramètre PERIODICITE_PERIODES_COMPTABLES (trimestres par défaut) ? Les pièces déjà saisies sont reportées sur la nouvelle période qui contient leur date.' },
+    { cle: 'periodes', libelle: 'Générer les périodes', icone: 'calendar_month', permission: 'PERIODES_COMPTABLES_CREER', url: '/api/v1/comptabilite/cloture/exercices/{id}/generer-periodes', statuts: ['OUVERT'], confirmation: 'Générer les périodes de cet exercice (mensuelles ou trimestrielles selon le paramétrage) à partir de ses dates ?' },
     { cle: 'controle', libelle: 'Contrôles de clôture', icone: 'rule', permission: 'COMPTABILITE_ETATS_CONSULTER', url: '', route: '/app/comptabilite/cloture?exercice={id}' },
     { cle: 'rouvrir', libelle: "Rouvrir l'exercice", icone: 'lock_open', permission: 'EXERCICES_COMPTABLES_ROUVRIR', url: '/api/v1/comptabilite/cloture/exercices/{id}/rouvrir', corps: 'motif', danger: true, statuts: ['CLOTURE'] }
   ],
@@ -214,6 +221,10 @@ export const ROW_ACTIONS: Record<string, RowAction[]> = {
     { cle: 'debloquer', libelle: 'Débloquer le compte', icone: 'lock_open', permission: 'UTILISATEURS_BLOQUER', url: '/api/v1/organisation/administration/utilisateurs/{id}/debloquer', statuts: ['BLOQUE'] },
     { cle: 'desactiver', libelle: 'Désactiver le compte', icone: 'person_off', permission: 'UTILISATEURS_MODIFIER', url: '/api/v1/organisation/administration/utilisateurs/{id}/desactiver', danger: true, statuts: ['ACTIF'], confirmation: 'Désactiver ce compte ? L’utilisateur ne pourra plus se connecter et ses sessions seront fermées.' },
     { cle: 'activer', libelle: 'Réactiver le compte', icone: 'person_add', permission: 'UTILISATEURS_MODIFIER', url: '/api/v1/organisation/administration/utilisateurs/{id}/activer', statuts: ['INACTIF'] }
+  ],
+  delegations: [
+    { cle: 'approuver', libelle: 'Approuver la délégation', icone: 'task_alt', permission: 'DELEGATIONS_MODIFIER', url: '/api/v1/organisation/delegations/{id}/approuver', statuts: ['EN_ATTENTE'], confirmation: 'Approuver cette délégation ? Le délégataire pourra agir à la place du délégant pendant la période indiquée.' },
+    { cle: 'annuler', libelle: 'Annuler la délégation', icone: 'cancel', permission: 'DELEGATIONS_MODIFIER', url: '/api/v1/organisation/delegations/{id}/annuler', danger: true, statuts: ['EN_ATTENTE', 'ACTIVE'], confirmation: 'Annuler cette délégation ? Elle cessera immédiatement de produire ses effets.' }
   ],
   roles: [
     { cle: 'matrice', libelle: 'Matrice des permissions', icone: 'grid_on', permission: 'ROLES_CONSULTER', url: '', route: '/app/administration/roles/{id}/permissions' }

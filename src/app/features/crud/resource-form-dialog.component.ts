@@ -12,7 +12,15 @@ import { FieldDef, buildGroup, fromMeta, serialize } from '../../shared/componen
 
 export interface ResourceFormData { table: string; id?: number; fixe?: Record<string, unknown>; valeurs?: Record<string, unknown>; }
 
-const AUTO_MASQUES = ['entite', 'exercice', 'user', 'now', 'statut', 'systeme'];
+const AUTO_MASQUES = ['entite', 'exercice', 'user', 'statut', 'systeme'];
+
+/** Valeur par défaut « maintenant » (heure locale) pour les champs date / date-heure. */
+function maintenant(type: string): string {
+  const d = new Date();
+  const p = (n: number) => String(n).padStart(2, '0');
+  const jour = `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`;
+  return type === 'date' ? jour : `${jour}T${p(d.getHours())}:${p(d.getMinutes())}`;
+}
 
 /** Formulaire générique de création / modification d'un enregistrement. */
 @Component({
@@ -47,6 +55,36 @@ export class ResourceFormDialogComponent implements OnInit {
   readonly chargement = signal(false);
   readonly enCours = signal(false);
 
+  /** Listes dont les valeurs sont gérées dans Paramètres système (ex. LISTE_TYPES_TIERS). */
+  private chargerListesParametrees(): void {
+    for (const f of this.meta.fields.filter(x => x.listeTable)) {
+      const ref = Registry.get(f.listeTable!);
+      if (!ref) { continue; }
+      this.api.get<any>(ref.path, { size: 500, sort: 'libelle,asc' }).subscribe({
+        next: page => {
+          const opts = (page?.content ?? []).filter((x: any) => !x.statut || x.statut === 'ACTIF')
+            .map((x: any) => ({ value: x.code, label: x.libelle }));
+          if (opts.length) {
+            this.defs = this.defs.map(d => d.name === f.name ? { ...d, options: opts } : d);
+          }
+        },
+        error: () => void 0
+      });
+    }
+    for (const f of this.meta.fields.filter(x => x.parametreListe)) {
+      this.api.get<any>('/api/v1/referentiel/parametres-systeme', { q: f.parametreListe!, size: 20 }).subscribe({
+        next: page => {
+          const p = (page?.content ?? []).find((x: any) => x.code === f.parametreListe);
+          const valeurs = String(p?.valeur ?? '').split(/[,;\n]/).map((v: string) => v.trim()).filter((v: string) => v);
+          if (valeurs.length) {
+            this.defs = this.defs.map(d => d.name === f.name ? { ...d, options: valeurs } : d);
+          }
+        },
+        error: () => void 0
+      });
+    }
+  }
+
   ngOnInit(): void {
     const fixes = Object.keys(this.data.fixe ?? {});
     this.defs = this.meta.fields
@@ -57,6 +95,7 @@ export class ResourceFormDialogComponent implements OnInit {
         if (f.sensitive) { d.hint = 'Donnée chiffrée : saisir une nouvelle valeur pour la remplacer'; }
         return d;
       });
+    this.chargerListesParametrees();
     if (this.data.id) {
       this.chargement.set(true);
       this.api.get<Record<string, any>>(`${this.meta.path}/${this.data.id}`).subscribe({
@@ -64,7 +103,12 @@ export class ResourceFormDialogComponent implements OnInit {
         error: () => this.ref.close(false)
       });
     } else {
-      this.form = buildGroup(this.defs, this.data.valeurs ?? {});
+      const defauts: Record<string, unknown> = {};
+      for (const f of this.meta.fields) {
+        if (f.auto === 'now') { defauts[f.name] = maintenant(f.type); }
+        if (f.defaut !== undefined) { defauts[f.name] = f.defaut; }
+      }
+      this.form = buildGroup(this.defs, { ...defauts, ...(this.data.valeurs ?? {}) });
     }
   }
 

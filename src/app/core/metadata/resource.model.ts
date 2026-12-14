@@ -27,6 +27,14 @@ export interface FieldMeta {
   sensitive: boolean;
   hint?: string;
   createOnly: boolean;
+  /** Valeur proposée à la création. */
+  defaut?: string;
+  /** Code du paramètre système qui contient les valeurs de la liste (séparées par des virgules). */
+  parametreListe?: string;
+  /** Table de référence (code + libellé) qui fournit les valeurs de la liste (ex. types_tiers). */
+  listeTable?: string;
+  /** Filtres appliqués à la liste déroulante d'une clé étrangère (ex. comptes collectifs seulement). */
+  filtres?: Record<string, string | number | boolean>;
 }
 
 export interface ResourceMeta {
@@ -42,7 +50,7 @@ export interface ResourceMeta {
   readOnly: boolean;
   hasStatut: boolean;
   statutManaged: boolean;
-  children: { table: string; field: string }[];
+  children: { table: string; field: string; label?: string }[];
   exercice: boolean;
   actions: string[];
 }

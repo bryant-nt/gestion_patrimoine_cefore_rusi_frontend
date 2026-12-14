@@ -1,4 +1,4 @@
-<app-page-header [title]="piece()?.['numero_piece'] ? 'Pièce ' + piece()?.['numero_piece'] : (piece() ? 'Pièce en brouillon #' + piece()?.['id'] : 'Nouvelle pièce comptable')" icon="edit_note"
+<app-page-header [title]="piece()?.['numero_piece'] ? 'Pièce ' + piece()?.['numero_piece'] : (piece() ? 'Pièce #' + piece()?.['id'] + (piece()?.['statut'] === 'BROUILLON' ? ' (brouillon)' : '') : 'Nouvelle pièce comptable')" icon="edit_note"
                  [crumbs]="[{ label: 'Comptabilité générale', link: '/app/m/comptabilite' }, { label: 'Saisie', link: '/app/comptabilite/saisie' }, { label: piece() ? 'Pièce' : 'Nouvelle' }]">
   @if (piece()) { <app-status [value]="piece()?.['statut']"></app-status> }
   <button mat-stroked-button routerLink="/app/comptabilite/saisie"><mat-icon>arrow_back</mat-icon> Brouillard</button>
@@ -48,7 +48,7 @@
           <tr [formGroup]="l" (keydown)="touche($event, i)">
             <td class="n">{{ i + 1 }}</td>
             <td class="cpt"><app-fk-select formControlName="compteComptableId" table="comptes_comptables" label="" placeholder="N° ou libellé" [filtres]="comptesFiltres" [dense]="true"></app-fk-select></td>
-            <td class="tiers"><app-fk-select formControlName="tiersId" table="tiers" label="" placeholder="Tiers" [dense]="true"></app-fk-select></td>
+            <td class="tiers"><app-fk-select formControlName="tiersId" table="tiers" label="" placeholder="N° (ex. 4110) ou nom" [dense]="true"></app-fk-select></td>
             <td><mat-form-field subscriptSizing="dynamic" class="w-full"><input matInput formControlName="libelle" maxlength="255"></mat-form-field></td>
             <td class="mt"><mat-form-field subscriptSizing="dynamic" class="w-full"><input matInput type="number" step="0.01" min="0" formControlName="debit" class="num" (change)="saisieMontant(i, 'debit')"></mat-form-field></td>
             <td class="mt"><mat-form-field subscriptSizing="dynamic" class="w-full"><input matInput type="number" step="0.01" min="0" formControlName="credit" class="num" (change)="saisieMontant(i, 'credit')"></mat-form-field></td>

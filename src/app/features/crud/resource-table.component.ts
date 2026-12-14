@@ -22,6 +22,7 @@ import { FkSelectComponent } from '../../shared/components/fk-select.component';
 import { formatValeur } from '../../shared/components/value';
 import { isoDate } from '../../shared/pipes/date-fr.pipe';
 import { ResourceFormDialogComponent } from './resource-form-dialog.component';
+import { CanevasExportService } from '../rapports/canevas-export.service';
 
 const VERROUILLES = ['COMPTABILISEE', 'EXTOURNEE', 'ARCHIVEE', 'VALIDE', 'VALIDEE', 'APPROUVE', 'APPROUVEE', 'PAYE', 'PAYEE', 'EXECUTE', 'EXECUTEE',
   'CONFIRME', 'CONFIRMEE', 'CLOTURE', 'CLOTUREE', 'SIGNE', 'SIGNEE', 'COMPTABILISE', 'RAPPROCHE', 'TERMINE', 'TERMINEE', 'SOLDE', 'SOLDEE', 'DECLARE',
@@ -52,6 +53,7 @@ export class ResourceTableComponent implements OnInit, OnChanges {
   private actions = inject(RowActionService);
   private router = inject(Router);
   private destroy = inject(DestroyRef);
+  private canevas = inject(CanevasExportService);
 
   meta!: ResourceMeta;
   colonnes: FieldMeta[] = [];
@@ -70,6 +72,7 @@ export class ResourceTableComponent implements OnInit, OnChanges {
   readonly nbFiltres = signal(0);
 
   peutCreer(): boolean { return !!this.meta && !this.meta.readOnly && this.auth.can(this.meta.permission, 'CREER'); }
+  canevasCode(): string | null { return this.table ? this.canevas.pour(this.table) : null; }
   peutExporter(): boolean { return !!this.meta && this.auth.can(this.meta.permission, 'EXPORTER'); }
   peutSupprimer(): boolean { return !!this.meta && !this.meta.readOnly && this.auth.can(this.meta.permission, 'SUPPRIMER'); }
 
@@ -211,6 +214,16 @@ export class ResourceTableComponent implements OnInit, OnChanges {
 
   ouvrir(r: Record<string, any>): void {
     if (this.corbeille()) { return; }
+    // Un clic sur un journal ouvre directement une nouvelle pièce dans ce journal (comme dans Sage).
+    if (this.table === 'journaux_comptables' && this.auth.has('PIECES_COMPTABLES_CREER')) {
+      this.router.navigate(['/app/comptabilite/saisie/nouvelle'], { queryParams: { journal: r['id'] } });
+      return;
+    }
+    // Une ligne d'écriture s'ouvre dans sa pièce, dans l'écran de saisie.
+    if (this.table === 'pieces_comptables_lignes' && r['pieceComptableId']) {
+      this.router.navigate(['/app/comptabilite/saisie', r['pieceComptableId']]);
+      return;
+    }
     this.router.navigate(['/app/r', this.table, r['id']]);
   }
 
@@ -263,7 +276,18 @@ export class ResourceTableComponent implements OnInit, OnChanges {
     const p = this.parametres();
     delete p['page'];
     delete p['size'];
-    this.api.download(`${this.meta.path}/export`, { ...p, format }, `${this.table}.${format}`).subscribe();
+    // Excel : format du canevas CEFORE-RUSI correspondant à la liste (filtres de dates et de caisse / banque / période repris)
+    if (format === 'xlsx' && !this.corbeille() && this.canevas.pour(this.table)) {
+      this.canevas.exporterListe(this.table, p).catch((e: any) => {
+        if (!e?.status) { console.error(e); }
+      });
+      return;
+    }
+    // export lisible : colonnes affichées, avec leurs libellés (les identifiants sont remplacés par code — libellé côté serveur)
+    const net = (x: string) => (x ?? '').replace(/[|;]/g, ' ');
+    const colonnes = this.colonnes.filter(c => c.name !== 'id')
+      .map(c => [c.name, net(c.label), c.type, c.fk ?? ''].join('|')).join(';');
+    this.api.download(`${this.meta.path}/export`, { ...p, format, colonnes, titre: this.meta.label }, `${this.table}.${format}`).subscribe();
   }
 
   numerique(f: FieldMeta): boolean {

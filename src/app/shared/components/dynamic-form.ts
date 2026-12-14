@@ -20,7 +20,7 @@ export interface FieldDef {
 }
 
 export function fromMeta(f: FieldMeta): FieldDef {
-  return { name: f.name, label: f.label, type: f.type, required: f.required, maxLength: f.maxLength, options: f.options, fk: f.fk, hint: f.hint };
+  return { name: f.name, label: f.label, type: f.type, required: f.required, maxLength: f.maxLength, options: f.options, fk: f.fk, hint: f.hint, filtres: f.filtres };
 }
 
 function jsonValide(c: AbstractControl): ValidationErrors | null {

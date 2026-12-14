@@ -6,6 +6,7 @@ import { ApiService } from '../../core/api/api.service';
 import { AuthService } from '../../core/auth/auth.service';
 import { ContextService } from '../../core/context/context.service';
 import { DialogService } from '../../core/services/dialog.service';
+import { NotifyService } from '../../core/services/notify.service';
 import { PageHeaderComponent } from '../../shared/components/page-header.component';
 import { StatusChipComponent } from '../../shared/components/status-chip.component';
 import { FkSelectComponent } from '../../shared/components/fk-select.component';
@@ -33,6 +34,7 @@ export class SaisiePiecePage implements OnInit {
   private route = inject(ActivatedRoute);
   private router = inject(Router);
   private dialogs = inject(DialogService);
+  private notify = inject(NotifyService);
   auth = inject(AuthService);
   ctx = inject(ContextService);
 
@@ -104,7 +106,7 @@ export class SaisiePiecePage implements OnInit {
   }
 
   private nouvelleLigne(): Ligne {
-    return new FormGroup({
+    const g: Ligne = new FormGroup({
       compteComptableId: new FormControl<number | null>(null, Validators.required),
       tiersId: new FormControl<number | null>(null),
       libelle: new FormControl(this.entete.controls.libelle.value, { nonNullable: true }),
@@ -114,6 +116,22 @@ export class SaisiePiecePage implements OnInit {
       projetId: new FormControl<number | null>(null),
       centreCoutId: new FormControl<number | null>(null),
       reference: new FormControl('', { nonNullable: true })
+    });
+    g.controls.tiersId.valueChanges.subscribe(t => this.compteDuTiers(g, t));
+    return g;
+  }
+
+  /** Comme dans Sage : en choisissant un tiers (ex. 4110), son compte collectif (411) se met dans la colonne Compte. */
+  private compteDuTiers(g: Ligne, tiersId: number | null): void {
+    if (!tiersId || g.controls.compteComptableId.value) { return; }
+    this.api.page<{ compteCollectifId: number }>('/api/v1/comptabilite/auxiliaires-comptables', { tiersId, size: 5 }).subscribe({
+      next: p => {
+        const l = p?.content ?? [];
+        if (l.length && !g.controls.compteComptableId.value && g.controls.tiersId.value === tiersId) {
+          g.controls.compteComptableId.setValue(l[0].compteCollectifId);
+        }
+      },
+      error: () => { /* simple aide à la saisie : sans effet si indisponible */ }
     });
   }
 
@@ -164,9 +182,17 @@ export class SaisiePiecePage implements OnInit {
   }
 
   enregistrer(puis?: 'soumettre' | 'comptabiliser'): void {
+    // Les lignes entièrement vides (sans compte ni montant, ex. ajoutées par Entrée) sont ignorées.
+    for (let i = this.lignes.length - 1; i >= 0; i--) {
+      const l = this.lignes.at(i).getRawValue();
+      if (!l.compteComptableId && !(Number(l.debit) || 0) && !(Number(l.credit) || 0) && this.lignes.length > 1) {
+        this.lignes.removeAt(i);
+      }
+    }
     if (this.entete.invalid || this.lignes.invalid) {
       this.entete.markAllAsTouched();
       this.lignes.markAllAsTouched();
+      this.notify.error('Pièce incomplète : ' + this.champsInvalides().join(', ') + '.');
       return;
     }
     const h = this.entete.getRawValue();
@@ -189,6 +215,25 @@ export class SaisiePiecePage implements OnInit {
       },
       error: () => this.enCours.set(false)
     });
+  }
+
+  /** Liste lisible des champs en erreur (en-tête et lignes). */
+  private champsInvalides(): string[] {
+    const noms: Record<string, string> = { journalId: 'journal', datePiece: 'date de la pièce', libelle: 'libellé', dateEcheance: 'échéance',
+      compteComptableId: 'compte', tiersId: 'tiers', debit: 'débit', credit: 'crédit', referenceExterne: 'n° de pièce justificative' };
+    const r: string[] = [];
+    Object.entries(this.entete.controls).forEach(([k, c]) => { if (c.invalid) { r.push((noms[k] ?? k) + this.erreur(c.errors)); } });
+    this.lignes.controls.forEach((g, i) => Object.entries(g.controls).forEach(([k, c]) => {
+      if (c.invalid) { r.push(`ligne ${i + 1} : ${noms[k] ?? k}${this.erreur(c.errors)}`); }
+    }));
+    return r.length ? r : ['vérifiez les champs en rouge'];
+  }
+
+  private erreur(e: Record<string, unknown> | null): string {
+    if (!e) { return ''; }
+    if (e['required']) { return ' obligatoire'; }
+    if (e['matDatepickerParse']) { return ' (date invalide)'; }
+    return ' (' + Object.keys(e).join(', ') + ')';
   }
 
   transition(action: 'soumettre' | 'controler' | 'approuver' | 'comptabiliser'): void {
